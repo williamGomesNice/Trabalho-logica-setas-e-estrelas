@@ -657,5 +657,3 @@ def menu():
 
 if __name__ == "__main__":
     menu()
-
-!pip install z3-solver

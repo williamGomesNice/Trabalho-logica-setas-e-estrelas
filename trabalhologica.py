@@ -1,275 +1,36 @@
 # -*- coding: utf-8 -*-
+import sys
+import random
 from z3 import *
 from itertools import combinations
 
-linhas = 5
-colunas = 5
+try:
+    N = int(input("Digite o tamanho do tabuleiro: "))
+except ValueError:
+    print("c Erro: O tamanho deve ser um numero inteiro.")
+    sys.exit(1)
 
-# Converte a matriz de strings dos presets em uma lista de tuplas (linha, coluna, direcao) no formato base-1
-
-def converter_matriz_para_tuplas(matriz_str):
-    lista_tuplas = []
-    for i in range(len(matriz_str)):
-        linha = matriz_str[i]
-        elems = linha.split()
-        for j in range(len(elems)):
-            item = elems[j]
-            if item != ".":
-                lista_tuplas.append((i + 1, j + 1, item))
-    return lista_tuplas
+linhas = N
+colunas = N
 
 # Cenários predefinidos com setas já definidas e limites de estrelas por linha/coluna
+limites_linhas_atual = []
+for _ in range(N):
+    limites_linhas_atual.append(random.randint(0, max(1, N // 2)))
 
-PRESETS = {
-    "1": {
-        "nome": "Tabuleiro padrão",
-        "limites_linhas": [2, 2, 3, 0, 1],
-        "limites_colunas": [1, 2, 3, 2, 0],
-        "matriz": [
-            "DR .  DL .  .",
-            ".  R  .  .  UL",
-            ".  .  .  .  .",
-            ".  U  .  .  .",
-            "UR .  .  UL L"
-        ]
-    },
-    "2": {
-        "nome": "Seta no meio",
-        "limites_linhas": [1, 1, 1, 1, 1],
-        "limites_colunas": [1, 1, 1, 1, 1],
-        "matriz": [
-            ". . . . .",
-            ". . . . .",
-            ". . U . .",
-            ". . . . .",
-            ". . . . ."
-        ]
-    },
-    "3": {
-        "nome": "Três setas espalhadas",
-        "limites_linhas": [2, 1, 0, 1, 2],
-        "limites_colunas": [2, 0, 2, 1, 1],
-        "matriz": [
-            "DR . . . .",
-            ".  . . . .",
-            "R  . . . .",
-            ".  . . . .",
-            ".  . . . UL"
-        ]
-    },
-    "4": {
-        "nome": "Seta apontando para fora (Insatisfatível)",
-        "limites_linhas": [1, 2, 1, 2, 1],
-        "limites_colunas": [1, 2, 1, 2, 1],
-        "matriz": [
-            ". . U . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . ."
-        ]
-    },
-    "5": {
-        "nome": "Quatro setas apontando para o meio (Insatisfatível)",
-        "limites_linhas": [2, 2, 0, 2, 2],
-        "limites_colunas": [2, 2, 0, 2, 2],
-        "matriz": [
-            ". . D . .",
-            ". . . . .",
-            "R . . . L",
-            ". . . . .",
-            ". . U . ."
-        ]
-    },
-    "6": {
-        "nome": "Quinas cruzadas (Insatisfatível)",
-        "limites_linhas": [1, 0, 2, 0, 1],
-        "limites_colunas": [1, 0, 2, 0, 1],
-        "matriz": [
-            "DR . . . DL",
-            ".  . . . .",
-            ".  . . . .",
-            ".  . . . .",
-            "UR . . . UL"
-        ]
-    },
-    "7": {
-        "nome": "Diagonal bloqueada (Insatisfatível)",
-        "limites_linhas": [1, 1, 2, 1, 0],
-        "limites_colunas": [0, 1, 2, 1, 1],
-        "matriz": [
-            ". . . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . DR .",
-            ". . . . UL"
-        ]
-    },
-    "8": {
-        "nome": "Primeira linha cheia (Insatisfatível)",
-        "limites_linhas": [5, 0, 0, 0, 0],
-        "limites_colunas": [1, 1, 1, 1, 1],
-        "matriz": [
-            "R D D D D",
-            ". . . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . ."
-        ]
-    },
-    "9": {
-        "nome": "Anel de setas (Insatisfatível)",
-        "limites_linhas": [0, 2, 1, 2, 0],
-        "limites_colunas": [0, 2, 1, 2, 0],
-        "matriz": [
-            ". . . . .",
-            ". R . D .",
-            ". . . . .",
-            ". U . L .",
-            ". . . . ."
-        ]
-    },
-    "10": {
-        "nome": "Centro espelhado",
-        "limites_linhas": [1, 1, 1, 1, 1],
-        "limites_colunas": [1, 1, 1, 1, 1],
-        "matriz": [
-            ". .  .  .  .",
-            ". DR .  DL .",
-            ". .  .  .  .",
-            ". UR .  UL .",
-            ". .  .  .  ."
-        ]
-    },
-    "11": {
-        "nome": "Canto travado (Insatisfatível)",
-        "limites_linhas": [1, 0, 0, 0, 0],
-        "limites_colunas": [1, 0, 0, 0, 0],
-        "matriz": [
-            "D L . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . ."
-        ]
-    },
-    "12": {
-        "nome": "Tabuleiro limpo",
-        "limites_linhas": [0, 0, 0, 0, 0],
-        "limites_colunas": [0, 0, 0, 0, 0],
-        "matriz": [
-            ". . . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . .",
-            ". . . . ."
-        ]
-    },
-    "13": {
-        "nome": "Campo minado",
-        "limites_linhas": [2, 0, 1, 0, 2],
-        "limites_colunas": [2, 0, 1, 0, 2],
-        "matriz": [
-            ".  .  .  .  .",
-            ".  DR .  DL .",
-            ".  .  .  .  .",
-            ".  UR .  UL .",
-            ".  .  .  .  ."
-        ]
-    },
-    "14": {
-        "nome": "Linha transversal para a esquerda",
-        "limites_linhas": [1, 1, 1, 1, 1],
-        "limites_colunas": [1, 1, 1, 1, 1],
-        "matriz": [
-            ".  L  .  .  .",
-            ".  .  L  .  .",
-            ".  .  .  L  .",
-            ".  .  .  .  L",
-            ".  .  .  .  ."
-        ]
-    },
-    "15": {
-        "nome": "Cerco às Bordas",
-        "limites_linhas": [3, 0, 0, 0, 3],
-        "limites_colunas": [0, 2, 2, 2, 0],
-        "matriz": [
-            ".  .  .  .  .",
-            ".  .  .  .  .",
-            ".  D  U  D  .",
-            ".  .  .  .  .",
-            ".  .  .  .  ."
-        ]
-    },
-    "16": {
-        "nome": "Já se foi o disco voador",
-        "limites_linhas": [1, 1, 1, 1, 1],
-        "limites_colunas": [1, 1, 0, 1, 2],
-        "matriz": [
-            ".  .  .  .  .",
-            ".  .  .  .  U",
-            "U  .  .  .  .",
-            ".  .  .  U  .",
-            ".  U  .  .  ."
-        ]
-    },
-    "17": {
-        "nome": "Redemoinho",
-        "limites_linhas": [1, 2, 0, 2, 1],
-        "limites_colunas": [1, 1, 2, 1, 1],
-        "matriz": [
-            "DR .  .  .  DL",
-            ".  .  D  .  .",
-            "UR .  U  .  UL",
-            ".  .  .  .  .",
-            "UR .  .  .  UL"
-        ]
-    },
-    "18": {
-        "nome": "Direções malucas",
-        "limites_linhas": [3, 0, 3, 0, 3],
-        "limites_colunas": [1, 2, 3, 2, 1],
-        "matriz": [
-            "DR .  .  .  .",
-            "UR .  .  .  UL",
-            ".  U  .  D  .",
-            "DR .  .  .  DL",
-            "UR .  .  .  ."
-        ]
-    },
-    "19": {
-        "nome": "Convergência",
-        "limites_linhas": [2, 2, 0, 2, 2],
-        "limites_colunas": [2, 2, 0, 2, 2],
-        "matriz": [
-            ".  .  DR .  .",
-            ".  .  L  .  .",
-            "UR .  UR .  UL",
-            ".  .  R  .  .",
-            ".  .  UR .  ."
-        ]
-    },
-    "20": {
-        "nome": "Caos Ordenado",
-        "limites_linhas": [2, 2, 2, 2, 2],
-        "limites_colunas": [2, 2, 2, 2, 2],
-        "matriz": [
-            "DR .  .  DL D",
-            ".  L  .  .  .",
-            ".  R  .  .  .",
-            ".  .  U  D  UL",
-            "UR .  .  .  ."
-        ]
-    }
-}
+limites_colunas_atual = []
+for _ in range(N):
+    limites_colunas_atual.append(random.randint(0, max(1, N // 2)))
 
-preset_atual = converter_matriz_para_tuplas(PRESETS["1"]["matriz"])
-nome_preset_atual = PRESETS["1"]["nome"]
-limites_linhas_atual = PRESETS["1"]["limites_linhas"]
-limites_colunas_atual = PRESETS["1"]["limites_colunas"]
+preset_atual = []
+direcoes = ["U", "D", "L", "R", "UR", "DR", "DL", "UL"]
+for _ in range(N):
+    l = random.randint(1, N)
+    c = random.randint(1, N)
+    d = random.choice(direcoes)
+    preset_atual.append((l, c, d))
 
 # Cria matriz com variáveis booleanas no padrão da biblioteca Z3 com padding no índice 0 para permitir acesso do índice 1 ao n [1..n]
-
 def instanciar_matriz(prefixo, lin, col):
     matriz = []
 
@@ -289,7 +50,6 @@ def instanciar_matriz(prefixo, lin, col):
     return matriz
 
 # Declaração das matrizes de variáveis proposicionais para Estrelas (E) e para as 8 direções de Setas
-
 E  = instanciar_matriz("E", linhas, colunas)
 U  = instanciar_matriz("U", linhas, colunas)
 UR = instanciar_matriz("UR", linhas, colunas)
@@ -300,47 +60,7 @@ DL = instanciar_matriz("DL", linhas, colunas)
 L  = instanciar_matriz("L", linhas, colunas)
 UL = instanciar_matriz("UL", linhas, colunas)
 
-#Exibe o tabuleiro no terminal utilizando símbolos Unicode e também exibe as bordas de restrição
-
-def exibir_tabuleiro(estado_tab, titulo="Tabuleiro"):
-    print("\n--- " + titulo + " ---")
-
-    cabecalho = "  "
-    for lim in limites_colunas_atual:
-        cabecalho = cabecalho + " " + str(lim) + " "
-    print(cabecalho)
-
-    for i in range(1, linhas + 1):
-        linha_str = str(limites_linhas_atual[i-1]) + " "
-
-        for j in range(1, colunas + 1):
-            chave = (i, j)
-
-            if chave in estado_tab:
-                peca = estado_tab[chave]
-
-                if peca == "U": simb = "↑"
-                elif peca == "D": simb = "↓"
-                elif peca == "L": simb = "←"
-                elif peca == "R": simb = "→"
-                elif peca == "UR": simb = "↗"
-                elif peca == "DR": simb = "↘"
-                elif peca == "DL": simb = "↙"
-                elif peca == "UL": simb = "↖"
-                elif peca == "E": simb = "★"
-                elif peca == "CONFLITO": simb = "⚠"
-                else: simb = peca
-            else:
-                simb = "·"
-
-            linha_str = linha_str + " " + simb + " "
-
-        print(linha_str)
-
-    print("-------------------------")
-
 # Gera cláusulas CNF em lógica proposicional para garantir exatamente N estrelas numa linha/coluna utilizando combinações
-
 def gerar_regras_de_contagem_exata(lista_casas, qtd_exata):
     regras = []
     total_casas = len(lista_casas)
@@ -371,7 +91,6 @@ def gerar_regras_de_contagem_exata(lista_casas, qtd_exata):
     return regras
 
 # Aplica as restrições numéricas de contagem de estrelas para todas as linhas e colunas do tabuleiro
-
 def aplicar_limites_de_linhas_e_colunas(lim_linhas, lim_colunas):
     regras_lim = []
 
@@ -398,7 +117,6 @@ def aplicar_limites_de_linhas_e_colunas(lim_linhas, lim_colunas):
     return regras_lim
 
 # função responsável por aplicar os cenários(presets)
-
 def aplicar_preset(preset_esc):
     regras_pres = []
 
@@ -438,7 +156,6 @@ def aplicar_preset(preset_esc):
 
 #Essa função dá append na lista caso o elemento não esteja lá,
 #garantindo assim que não sejam adicionadas regras repetidas
-
 def add_sem_repetir(lista, elemento):
     for item in lista:
         if str(item) == str(elemento):
@@ -446,7 +163,6 @@ def add_sem_repetir(lista, elemento):
     lista.append(elemento)
 
 #função responsável por adicionar as principais restrições proposicionais
-
 def montar_regras():
     regras = []
 
@@ -457,7 +173,6 @@ def montar_regras():
         for j in range(1, colunas + 1):
 
             #restrições para evitar que setas apontando para locais fora das bordas válidas
-
             if i == 1:
                 add_sem_repetir(regras, Not(U[i][j]))
                 add_sem_repetir(regras, Not(UL[i][j]))
@@ -479,7 +194,6 @@ def montar_regras():
                 add_sem_repetir(regras, Not(UR[i][j]))
 
             #Restrições para garantir que sejam necessário as setas apontarem para pelo menos alguma estrela
-
             if i != 1:
                 temp = []
                 for k in range(1, linhas + 1):
@@ -545,7 +259,6 @@ def montar_regras():
                 regras.append(Implies(UR[i][j], Or(temp)))
 
             #seção para evitar sobreposição de elementos
-
             regras.append(Implies(U[i][j], Not(Or(E[i][j], UR[i][j], R[i][j], DR[i][j], D[i][j], DL[i][j], L[i][j], UL[i][j]))))
             regras.append(Implies(UR[i][j], Not(Or(E[i][j], R[i][j], DR[i][j], D[i][j], DL[i][j], L[i][j], UL[i][j], U[i][j]))))
             regras.append(Implies(R[i][j], Not(Or(E[i][j], UR[i][j], DR[i][j], D[i][j], DL[i][j], L[i][j], UL[i][j], U[i][j]))))
@@ -558,102 +271,48 @@ def montar_regras():
 
     return regras
 
-# Executa o solver Z3 para validar se o problema é SAT/UNSAT e extrai o modelo visual caso haja solução
+# Função para exibir o cenário recém gerado
+def exibir_tabuleiro_gerado():
+    print("\n--- Tabuleiro Gerado ---")
+    
+    cabecalho = "   "
+    for lim in limites_colunas_atual:
+        cabecalho += f" {lim} "
+    print(cabecalho)
 
-def verificar_satisfatibilidade():
-    print("\nAvaliando as restrições lógicas...")
-    solver = Solver()
+    dic_pres = {(l, c): d for l, c, d in preset_atual}
 
-    regras_finais = montar_regras()
-    for regra in regras_finais:
-        solver.add(regra)
-
-    resultado = solver.check()
-    if resultado == sat:
-        print("\nResultado: SAT (Satisfatível) - Existe solução!")
-        modelo = solver.model()
-        tab_res = {}
-
-        for i in range(1, linhas + 1):
-            for j in range(1, colunas + 1):
-                if is_true(modelo.evaluate(E[i][j], True)): tab_res[(i, j)] = "E"
-                elif is_true(modelo.evaluate(U[i][j], True)): tab_res[(i, j)] = "U"
-                elif is_true(modelo.evaluate(D[i][j], True)): tab_res[(i, j)] = "D"
-                elif is_true(modelo.evaluate(L[i][j], True)): tab_res[(i, j)] = "L"
-                elif is_true(modelo.evaluate(R[i][j], True)): tab_res[(i, j)] = "R"
-                elif is_true(modelo.evaluate(UR[i][j], True)): tab_res[(i, j)] = "UR"
-                elif is_true(modelo.evaluate(DR[i][j], True)): tab_res[(i, j)] = "DR"
-                elif is_true(modelo.evaluate(DL[i][j], True)): tab_res[(i, j)] = "DL"
-                elif is_true(modelo.evaluate(UL[i][j], True)): tab_res[(i, j)] = "UL"
-
-        exibir_tabuleiro(tab_res, titulo="Solução")
-    else:
-        print("\nResultado: UNSAT (Insatisfatível) - Sem solução.")
-
-#Função responsável por criar o arquivo cnf com base no cenário atual
-
-def gerar_arquivo_cnf():
-    solver = Solver()
-
-    regras_finais = montar_regras()
-    for regra in regras_finais:
-        solver.add(regra)
-    #essa linha extra garante que o nome do arquivo CNF tenha o nome do cenário
-    nome_arquivo = "modelo_" + nome_preset_atual.replace(" ", "_") + ".cnf"
-    arq_cnf = open(nome_arquivo, "w")
-
-    arq_cnf.write(solver.dimacs())
-    arq_cnf.close()
-
-    print("\nArquivo '" + nome_arquivo + "' gerado com sucesso.")
-
-#menuzinho
-
-def menu():
-    global preset_atual, nome_preset_atual, limites_linhas_atual, limites_colunas_atual
-
-    while True:
-        print("\n#----------------------------------------#")
-        print("Trabalho de Lógica - Setas e Estrelas")
-        print("#----------------------------------------#\n")
-        print("Cenário: " + nome_preset_atual)
-
-        dic_pres = {}
-        for l, c, d in preset_atual:
-            dic_pres[(l, c)] = d
-
-        exibir_tabuleiro(dic_pres, titulo="Tabuleiro")
-
-        print("[1] Avaliar satisfabilidade")
-        print("[2] Gerar arquivo CNF")
-        print("[3] Escolher cenário")
-        print("[0] Sair")
-
-        op = input("\nOpção: ")
-
-        if op == "1":
-            verificar_satisfatibilidade()
-        elif op == "2":
-            gerar_arquivo_cnf()
-        elif op == "3":
-            print("\nCenários:")
-            for chave in PRESETS:
-                print("[" + chave + "] " + PRESETS[chave]["nome"])
-
-            escolha = input("Número do cenário: ")
-            if escolha in PRESETS:
-                preset_atual = converter_matriz_para_tuplas(PRESETS[escolha]["matriz"])
-                nome_preset_atual = PRESETS[escolha]["nome"]
-                limites_linhas_atual = PRESETS[escolha]["limites_linhas"]
-                limites_colunas_atual = PRESETS[escolha]["limites_colunas"]
+    for i in range(1, linhas + 1):
+        linha_str = f"{limites_linhas_atual[i-1]} |"
+        for j in range(1, colunas + 1):
+            chave = (i, j)
+            if chave in dic_pres:
+                peca = dic_pres[chave]
+                if peca == "U": simb = "↑"
+                elif peca == "D": simb = "↓"
+                elif peca == "L": simb = "←"
+                elif peca == "R": simb = "→"
+                elif peca == "UR": simb = "↗"
+                elif peca == "DR": simb = "↘"
+                elif peca == "DL": simb = "↙"
+                elif peca == "UL": simb = "↖"
+                else: simb = peca
             else:
-                print("Inválido.")
-        elif op == "0":
-            break
-        else:
-            print("Tente de novo.")
-
-# Garante que o menu principal só seja executado se o arquivo for rodado diretamente, impedindo a execução automática caso o script seja importado como módulo.
+                simb = "·"
+            linha_str += f" {simb} "
+        print(linha_str)
+    print("-" * (4 + colunas * 3))
 
 if __name__ == "__main__":
-    menu()
+    exibir_tabuleiro_gerado()
+    
+    solver = Solver()
+    regras_finais = montar_regras()
+    for regra in regras_finais:
+        solver.add(regra)
+        
+    nome_arquivo = f"Setas_e_estrelas_{N}.cnf"
+    with open(nome_arquivo, "w") as arq_cnf:
+        arq_cnf.write(solver.dimacs())
+        
+    print(f"\n O arquivo '{nome_arquivo}' foi gerado com sucesso na mesma pasta do seu script.")

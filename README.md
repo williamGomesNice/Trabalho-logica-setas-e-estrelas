@@ -7,11 +7,7 @@ pip install z3-solver
 
 
 # Features:
-É possível escolher um dentre vários cenários.
-
-Permite gerar um arquivo cnf com base nesse cenário.
-
-É possível avaliar a satisfabilidade através da biblioteca z3-solver.
+É possível gerar o arquivo cnf de um tabuleiro aleatório nxn.
 
 # Dados técnicos:
 o arquivo cnf é criado na pasta em que o código está rodando.
